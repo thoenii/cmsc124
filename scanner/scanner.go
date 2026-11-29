@@ -17,19 +17,19 @@ type Scanner struct {
 }
 
 var keywords = map[string]TokenType{
-	"fang":    LET,
-	"hiss":    PRINT,
-	"if":      IF,
-	"else":    ELSE,
-	"coil":    FOR,
-	"slither": WHILE,
-	"true":    TRUE,
-	"false":   FALSE,
-	"dead":    NONE,
-	"and":     AND,
-	"or":      OR,
-	"venom":   FUN,
-	"spit":    RETURN,
+	"let":    LET,
+	"print":  PRINT,
+	"if":     IF,
+	"else":   ELSE,
+	"for":    FOR,
+	"while":  WHILE,
+	"true":   TRUE,
+	"false":  FALSE,
+	"nil":    NONE,
+	"and":    AND,
+	"or":     OR,
+	"fn":     FUN,
+	"return": RETURN,
 }
 
 // NewScanner creates a Scanner for the given source string, starting at line 1
@@ -96,42 +96,42 @@ func (s *Scanner) string() {
 		c := s.peek()
 
 		switch c {
-			case '\n':
-				s.line++
-				value = append(value, c)
-				s.advance()
+		case '\n':
+			s.line++
+			value = append(value, c)
+			s.advance()
+		case '\\':
+			s.advance()
+			escapeChar := s.peek()
+
+			switch escapeChar {
+			case 'n':
+				value = append(value, '\n')
+			case '"':
+				value = append(value, '"')
 			case '\\':
-				s.advance()
-				escapeChar := s.peek()
+				value = append(value, '\\')
+			default:
+				s.reportError(s.line, fmt.Sprintf("Unsupported escape sequence '\\%c'", escapeChar))
 
-				switch escapeChar {
-				case 'n':
-					value = append(value, '\n')
-				case '"':
-					value = append(value, '"')	
-				case '\\':
-					value = append(value, '\\')
-				default:
-					s.reportError(s.line, fmt.Sprintf("Unsupported escape sequence '\\%c'", escapeChar))	
-					
-					// discard the rest of the broken string up to the closing quote
-					for s.peek() != '"' && !s.isAtEnd() {
-						if s.peek() == '\n' {
-							s.line++
-						}
-						s.advance()
+				// discard the rest of the broken string up to the closing quote
+				for s.peek() != '"' && !s.isAtEnd() {
+					if s.peek() == '\n' {
+						s.line++
 					}
-
-					if !s.isAtEnd() {
-						s.advance() // consume closing quote
-					}
-					return
+					s.advance()
 				}
-				s.advance()
-			default: 
-				value = append(value, c)
-				s.advance()
-		}	
+
+				if !s.isAtEnd() {
+					s.advance() // consume closing quote
+				}
+				return
+			}
+			s.advance()
+		default:
+			value = append(value, c)
+			s.advance()
+		}
 	}
 
 	// report unterminated string without closing quotation mark

@@ -20,7 +20,7 @@ Viper is a small, dynamically typed programming language designed as an educatio
 
 | Command | What it does |
 |---|---|
-| `./run <file>` | Executes a program: statements run in order, and only `hiss` produces output. Available from Lab 4. |
+| `./run <file>` | Executes a program: statements run in order, and only `print` produces output. Available from Lab 4. |
 | `./run --tokenize <file>` | Prints the token stream. |
 | `./run --parse <file>` | Prints the parsed tree. |
 | `./run --eval <file>` | Evaluates each expression and prints its value. Available from Lab 3. |
@@ -51,7 +51,8 @@ Diagnostics go to stderr. Program output goes to stdout.
 
 | Mode | What gets printed |
 |---|---|
-| `./run <file>` (script mode) | Only `hiss` prints. An expression statement such as `1 + 2;` is evaluated and its value is thrown away, so nothing is shown. |
+| `./run <file>` (script mode) | Only `print` prints. An expression statement such as `1 + 2;` is evaluated and its value is thrown away, so nothing is shown. |
+| REPL | A bare expression typed at the prompt prints its value. `print(...)` prints once, not twice. |
 | REPL | A bare expression typed at the prompt prints its value. `hiss(...)` prints once, not twice. |
 | `./run --eval <file>` | Unchanged from Lab 3: each expression's value is printed. |
 
@@ -67,19 +68,19 @@ Script mode and the REPL share one evaluator. File mode creates one interpreter,
 
 | Keyword | Token | Purpose |
 |---|---|---|
-| fang | LET | declares a variable |
-| hiss | PRINT | outputs a value |
+| let | LET | declares a variable |
+| print | PRINT | outputs a value |
 | if | IF | conditional statement |
 | else | ELSE | alternative for a conditional statement |
-| coil | FOR | for-style loop (initializer, condition, increment) |
-| slither | WHILE | loop that repeats while a condition holds |
+| for | FOR | for-style loop (initializer, condition, increment) |
+| while | WHILE | loop that repeats while a condition holds |
 | and | AND | logical AND, short-circuits |
 | or | OR | logical OR, short-circuits |
 | true | TRUE | boolean literal equal to true |
 | false | FALSE | boolean literal equal to false |
-| dead | NONE | absence of a value |
-
-Keyword lexemes follow a snake theme. Internal token types (LET, PRINT, FOR, WHILE, NONE) stay the same regardless of how the keyword is spelled, since the token type identifies the grammar category and the lexeme is just the surface spelling.
+| nil | NONE | absence of a value |
+| def | FUN | declares a function |
+| return | RETURN | returns a value from a function |
 
 ### Operators
 
@@ -112,7 +113,7 @@ Viper has no increment operator. Use `x = x + 1`.
 | Number | `42`, `3.14` | number value (double-precision float) |
 | String | `"hello"`, escapes supported | string value |
 | Boolean | `true`, `false` | boolean value |
-| Nil | `dead` | absence of a value |
+| Null | `null` | absence of a value |
 
 Numeric literals may be integers or decimals.
 A leading decimal point is not allowed: `.5`
@@ -159,10 +160,10 @@ Each token prints on its own line:
 Token(type=<TYPE>, lexeme=<text>, literal=<value or null>, line=<n>)
 ```
 
-Example for `fang x = 42;`:
+Example for `let x = 42;`:
 
 ```
-Token(type=LET, lexeme=fang, literal=null, line=1)
+Token(type=LET, lexeme=let, literal=null, line=1)
 Token(type=IDENTIFIER, lexeme=x, literal=null, line=1)
 Token(type=EQUAL, lexeme==, literal=null, line=1)
 Token(type=NUMBER, lexeme=42, literal=42, line=1)
@@ -170,15 +171,15 @@ Token(type=SEMICOLON, lexeme=;, literal=null, line=1)
 Token(type=EOF, lexeme=, literal=null, line=1)
 ```
 
-Only NUMBER and STRING tokens carry a literal value. Every other token, including `true`, `false`, and `dead`, prints `literal=null`.
+Only NUMBER and STRING tokens carry a literal value. Every other token, including `true`, `false`, and `null`, prints `literal=null`.
 
 Token types:
 
-- Grouping and punctuation: LEFT_PAREN, RIGHT_PAREN, LEFT_BRACE, RIGHT_BRACE, SEMICOLON
+- Grouping and punctuation: LEFT_PAREN, RIGHT_PAREN, LEFT_BRACE, RIGHT_BRACE, SEMICOLON, COMMA
 - Arithmetic operators: PLUS, MINUS, STAR, SLASH
 - Assignment and comparison: EQUAL, EQUAL_EQUAL, BANG, BANG_EQUAL, LESS, LESS_EQUAL, GREATER, GREATER_EQUAL
 - Literals and identifiers: IDENTIFIER, STRING, NUMBER
-- Keywords: LET, PRINT, IF, ELSE, FOR, WHILE, AND, OR, TRUE, FALSE, NONE
+- Keywords: LET, PRINT, IF, ELSE, FOR, WHILE, AND, OR, TRUE, FALSE, NONE, FUN, RETURN
 - End marker: EOF
 
 The format is frozen as of Lab 1; changes are recorded in the changelog.
@@ -188,8 +189,10 @@ The format is frozen as of Lab 1; changes are recorded in the changelog.
 ```
 program        → declaration* EOF ;
 
-declaration    → varDecl | statement ;
-varDecl        → "fang" IDENTIFIER ( "=" expression )? ";" ;
+declaration    → funDecl | varDecl | statement ;
+funDecl        → "def" IDENTIFIER "(" parameters? ")" block ;
+parameters     → IDENTIFIER ( "," IDENTIFIER )* ;
+varDecl        → "let" IDENTIFIER ( "=" expression )? ";" ;
 
 statement      → matched | unmatched ;
 
@@ -198,6 +201,7 @@ matched        → "if" "(" expression ")" matched "else" matched
                | whileHead matched
                | block
                | printStmt
+               | returnStmt
                | exprStmt ;
 
 unmatched      → "if" "(" expression ")" statement
@@ -205,11 +209,12 @@ unmatched      → "if" "(" expression ")" statement
                | forHead unmatched
                | whileHead unmatched ;
 
-forHead        → "coil" "(" ( varDecl | exprStmt | ";" )
+forHead        → "for" "(" ( varDecl | exprStmt | ";" )
                  expression? ";" expression? ")" ;
-whileHead      → "slither" "(" expression ")" ;
+whileHead      → "while" "(" expression ")" ;
 block          → "{" declaration* "}" ;
-printStmt      → "hiss" "(" expression ")" ";" ;
+printStmt      → "print" "(" expression ")" ";" ;
+returnStmt     → "return" expression? ";" ;
 exprStmt       → expression ";" ;
 
 expression     → assignment ;
@@ -220,8 +225,10 @@ equality       → comparison ( ( "==" | "!=" ) comparison )* ;
 comparison     → term ( ( ">" | ">=" | "<" | "<=" ) term )* ;
 term           → factor ( ( "+" | "-" ) factor )* ;
 factor         → unary ( ( "*" | "/" ) unary )* ;
-unary          → ( "!" | "-" ) unary | primary ;
-primary        → NUMBER | STRING | "true" | "false" | "dead"
+unary          → ( "!" | "-" ) unary | call ;
+call           → primary ( "(" arguments? ")" )* ;
+arguments      → expression ( "," expression )* ;
+primary        → NUMBER | STRING | "true" | "false" | "null"
                | IDENTIFIER | "(" expression ")" ;
 ```
 
@@ -230,15 +237,22 @@ primary        → NUMBER | STRING | "true" | "false" | "dead"
 > so it always attaches to the nearest preceding `if` that has no `else`. The
 > parser implements this by consuming `else` as soon as a then-branch ends.
 
+> **Note on `call`:** a call is a pair of parentheses applied to whatever
+> expression came before them, so `f(1)`, `makeAdder(2)(3)` and `(g)(1)` all
+> parse with the same rule.
+
 ### Where each form is legal
 
 | Form | Where it is allowed |
 |---|---|
-| `fang` declaration | Only as a `declaration`: at the top level of a program, directly inside a block, or as the initializer slot of a `coil` header. It is **not** a statement, so it cannot be the body of an `if`, `slither`, or `coil` without a block. `if (x) fang y = 1;` is a syntax error. |
-| `hiss(...)` | Anywhere a statement is allowed. It needs parentheses and a `;`. |
+| `let` declaration | Only as a `declaration`: at the top level of a program, directly inside a block, or as the initializer slot of a `for` header. It is **not** a statement, so it cannot be the body of an `if`, `while`, or `for` without a block. `if (x) let y = 1;` is a syntax error. |
+| `def` declaration | Only as a `declaration`, like `let`. It cannot be the body of an `if`, `while`, or `for` without a block. |
+| `return` | Only inside a function body. A `return` outside a function is a syntax error. |
+| `print(...)` | Anywhere a statement is allowed. It needs parentheses and a `;`. |
 | Expression statement | Anywhere a statement is allowed. It needs a `;`. |
 | Block `{ ... }` | Anywhere a statement is allowed. It nests to any depth. Each block is its own scope. |
 | Assignment `x = value` | Anywhere an expression is allowed. It is right-associative, so `a = b = 3;` works, and it produces the assigned value. The left side must be a plain variable name. `1 + 2 = 3;` is a syntax error. |
+| Call `f(args)` | Anywhere an expression is allowed. Calls can chain, as in `f()()`. |
 | `and` / `or` | Anywhere an expression is allowed. `or` binds looser than `and`, and both bind looser than equality. |
 | Variable read | Anywhere an expression is allowed. |
 
@@ -250,22 +264,22 @@ primary        → NUMBER | STRING | "true" | "false" | "dead"
 
 This is the `--parse` output for `1 + 2 * 3;`.
 
-The parser returns a single `Program` root holding all top-level statements. `--parse` prints exactly one line per top-level statement, in source order. Nested statements (inside a block, `if`, `slither`, or `coil`) print inline within their parent's line. An empty program prints nothing and exits 0.
+The parser returns a single `Program` root holding all top-level statements. `--parse` prints exactly one line per top-level statement, in source order. Nested statements (inside a block, `if`, `while`, or `for`) print inline within their parent's line. An empty program prints nothing and exits 0.
 
-An expression statement prints as just its expression, with no wrapper and no trailing `;`. For example, `1 + 2;` prints as `(+ 1.0 2.0)`, while `hiss(1 + 2);` prints as `(print (+ 1.0 2.0))`.
+An expression statement prints as just its expression, with no wrapper and no trailing `;`. For example, `1 + 2;` prints as `(+ 1.0 2.0)`, while `print(1 + 2);` prints as `(print (+ 1.0 2.0))`.
 
 - Numbers print as: at least one decimal place (`2` prints as `2.0`, `3.14` prints as `3.14`)
 - Strings print as: their contents, without quotes
 - Booleans print as: `true` / `false`
-- Nil (`dead`) prints as: `nil`
+- Null (`null`) prints as: `nil`
 - Groupings print as: `(group <expr>)`
 - Unary expressions print as: `(<op> <expr>)`, e.g. `(- 5.0)`
 - Binary expressions print as: `(<op> <left> <right>)`
 - Assignments print as: `(= <name> <value>)`
-- Statements print as: `(var <name> <init>)`, `(print <expr>)`, `(block ...)`, `(if ...)`, `(slither ...)`, `(coil ...)`
+- Statements print as: `(var <name> <init>)`, `(print <expr>)`, `(block ...)`, `(if ...)`, `(while ...)`, `(for ...)`
 - Expression statements print as: `<expr>` (no wrapper)
 
-> `--parse` is a debug dump of the tree and its format has been frozen since Lab 2, which is why it prints `2.0` and `nil`. Runtime output (`--eval`, `hiss`, the REPL) follows the rules under **Value printing** below instead.
+> `--parse` is a debug dump of the tree and its format has been frozen since Lab 2, which is why it prints `2.0` and `nil`. Runtime output (`--eval`, `print`, the REPL) follows the rules under **Value printing** below instead.
 
 ## Semantics
 
@@ -273,59 +287,61 @@ Defined in Lab 3, Lab 4, and Lab 5.
 
 ### Values and types
 
-Viper is dynamically typed: a value's type is only known at runtime. There are four kinds of value:
+Viper is dynamically typed: a value's type is only known at runtime. There are five kinds of value:
 
 | Viper value | Go representation |
 |---|---|
 | number | `float64` |
 | string | `string` |
 | boolean | `bool` |
-| `dead` (nil) | Go `nil` |
+| `null` | Go `nil` |
+| function | `*UserFunction` or `*NativeFn` |
 
-The host type is `type Value = any` (in `evaluator/value.go`). Go has no single type that holds all four, so `any` is the uniform storage, a type switch (`v.(type)`) is the runtime interrogation, and a type assertion (`v.(float64)`) converts a value back to a host number for arithmetic.
+The host type is `type Value = any` (in `evaluator/value.go`). Go has no single type that holds all five, so `any` is the uniform storage, a type switch (`v.(type)`) is the runtime interrogation, and a type assertion (`v.(float64)`) converts a value back to a host number for arithmetic.
 
 There is **one numeric type**, a double-precision float. There is no separate integer type, so `7 / 2` is `3.5`.
 
 ### Value printing
 
-All runtime output goes through a single function, `evaluator.Stringify`, so `--eval`, `hiss` and the REPL always format a value the same way.
+All runtime output goes through a single function, `evaluator.Stringify`, so `--eval`, `print` and the REPL always format a value the same way.
 
 - Numbers: a trailing `.0` is trimmed, so `2 + 3` prints `5` and `2.5` prints `2.5` (same as jlox).
-- Nil: prints `dead`, the language's own spelling. (`--parse` prints `nil` because that format was frozen in Lab 2.)
+- Null: prints `null`, the same as its keyword. (`--parse` prints `nil` because that format was frozen in Lab 2.)
 - Strings: print without quotes, so `"hi" + " there"` prints `hi there`.
 - Booleans: print `true` / `false`.
+- Functions: print as `<fn name>` for user functions and `<native fn name>` for natives.
 
 ### Truthiness
 
-`false` and `dead` are falsey. Everything else is truthy, including `0` and the empty string `""` (the same rule Lox uses). So `!dead` is `true`, `!false` is `true`, and `!0`, `!""` and `!"hello"` are all `false`.
+`false` and `null` are falsey. Everything else is truthy, including `0` and the empty string `""` (the same rule Lox uses). So `!null` is `true`, `!false` is `true`, and `!0`, `!""` and `!"hello"` are all `false`.
 
 ### Operator semantics
 
 - Arithmetic: `-`, `*`, `/` and unary `-` work on numbers only. Any other operand type is a runtime error. There is no implicit conversion, so arithmetic with a string is an error.
 - `+` on strings: `+` works on two numbers (addition) or two strings (concatenation). Mixed operands, like `"a" + 1`, are a runtime error: `Operands must be two numbers or two strings.`
-- Mixed types: there is no coercion anywhere. A number never becomes a string, and a string never becomes a number.
+- Mixed types: there is no coercion anywhere. A number never becomes a string, and a string never becomes a number. Use `str(v)` to convert explicitly.
 - Comparison: `<`, `<=`, `>`, `>=` work on numbers only and return a boolean. Comparing a string with a number (or anything that isn't two numbers) is a runtime error.
-- Equality across types: `==` and `!=` work on any pair of values and never raise an error. Values of different types are never equal, so `1 == "1"` is `false` and `1 != "1"` is `true`. Strings compare by content, so `"ab" == "ab"` is `true`. `dead == dead` is `true`.
-- Logical operators: `and` and `or` short-circuit. The right operand is evaluated only if the left one does not already decide the result. `or` returns the left value if it is truthy, otherwise the right value. `and` returns the left value if it is falsey, otherwise the right value. They return the **deciding operand**, not a strict boolean, so `dead or "hi"` is `"hi"` and `1 and 2` is `2`. Truthiness follows the rule above, so `0 and 5` is `5`. An error in a skipped operand never happens: `false and (1 / 0)` is `false`. A chain such as `a or b or c` groups left to right and stops at the first operand that decides the result.
+- Equality across types: `==` and `!=` work on any pair of values and never raise an error. Values of different types are never equal, so `1 == "1"` is `false` and `1 != "1"` is `true`. Strings compare by content, so `"ab" == "ab"` is `true`. `null == null` is `true`. A function is equal only to itself (`f == f` is `true`, two different functions are never equal).
+- Logical operators: `and` and `or` short-circuit. The right operand is evaluated only if the left one does not already decide the result. `or` returns the left value if it is truthy, otherwise the right value. `and` returns the left value if it is falsey, otherwise the right value. They return the **deciding operand**, not a strict boolean, so `null or "hi"` is `"hi"` and `1 and 2` is `2`. Truthiness follows the rule above, so `0 and 5` is `5`. An error in a skipped operand never happens: `false and (1 / 0)` is `false`. A chain such as `a or b or c` groups left to right and stops at the first operand that decides the result.
 - Division by zero: a runtime error (`Division by zero.`), exit code 70. This also covers `0 / 0`. We chose to reject it, instead of inheriting IEEE 754's `Infinity`, so that no infinity or NaN value ever exists in the language, and `Stringify` never has to print one.
-- Evaluation order: left to right. For a binary expression the left operand is evaluated first, then the right, then the operator is applied. Operands are always evaluated before their types are checked. `and` and `or` are the exception, since the right operand may be skipped.
+- Evaluation order: left to right. For a binary expression the left operand is evaluated first, then the right, then the operator is applied. Call arguments are also evaluated left to right. Operands are always evaluated before their types are checked. `and` and `or` are the exception, since the right operand may be skipped.
 - Type checks: every operator that needs numbers uses one shared helper, so the check and its error message are written once.
 
 ### Statements and output
 
-- `fang` declares a variable (see **Scope and bindings**).
-- `hiss(expr);` evaluates the expression and prints its value on its own line, using `Stringify`.
+- `let` declares a variable (see **Scope and bindings**).
+- `print(expr);` evaluates the expression and prints its value on its own line, using `Stringify`. `print` is a statement, not a function.
 - An expression statement evaluates its expression and discards the result. This matters once assignment exists, because `x = 5;` does its work through a side effect.
 - A block runs its declarations in order inside a new scope.
 - Statements run top to bottom. In file mode, output printed before a runtime error stays printed.
 
 ### Scope and bindings
 
-Defined in Lab 4.
+Defined in Lab 4, extended in Lab 5.
 
 **Environments.** Bindings live in environments. An environment holds a table of name to value and a link to the environment that encloses it. The global environment has no enclosing link. Entering a block creates a new environment linked to the current one. Leaving the block restores the previous one, even if a runtime error happened inside the block.
 
-**Scope rule: lexical (static).** The links follow source nesting: a block's environment is enclosed by the environment the block is written inside. Blocks alone cannot tell lexical and dynamic scope apart. Function calls will, and that decision is recorded in Lab 5.
+**Scope rule: lexical (static).** The links follow source nesting: a block's environment is enclosed by the environment the block is written inside. A function call's environment is enclosed by the environment where the function was **declared**, not the one it was called from. So a function sees the variables around where it was written, no matter who calls it.
 
 **Which binding wins.** When a name exists in several environments, the innermost one wins. A lookup checks the current environment first, then follows the enclosing links outward. If no environment has the name, it is an error.
 
@@ -333,26 +349,28 @@ Defined in Lab 4.
 
 | Operation | What it does |
 |---|---|
-| declare (`fang x = v;`) | Creates the binding in the **current** environment only. It never looks outward. An inner declaration shadows an outer one without changing it. |
+| declare (`let x = v;`) | Creates the binding in the **current** environment only. It never looks outward. An inner declaration shadows an outer one without changing it. |
 | read (`x`) | Walks outward from the current environment and returns the first match. |
 | assign (`x = v`) | Walks outward and changes the first existing match. It **never creates** a binding. |
 
-Declaring creates and assigning updates. This is why `fang x` inside a block shadows the outer `x`, while `x = 1` inside a block with no local `x` changes the outer one. A misspelled name in an assignment is an error, not a new variable.
+Declaring creates and assigning updates. This is why `let x` inside a block shadows the outer `x`, while `x = 1` inside a block with no local `x` changes the outer one. A misspelled name in an assignment is an error, not a new variable.
 
 **Redeclaration.** Declaring a name that already exists in the same scope is allowed. The new declaration overwrites the old value in that scope.
 
-**Uninitialized variables.** `fang x;` declares `x` without a value. Reading `x` before it has been given a value is a runtime error (decided in Lab 3). Assigning to it gives it a value.
+**Uninitialized variables.** `let x;` declares `x` without a value. Reading `x` before it has been given a value is a runtime error (decided in Lab 3). Assigning to it gives it a value.
 
-**Undefined variables.** Reading or assigning a name that was never declared is a **runtime** error: the message has a line number on stderr, and file mode exits 70. In the REPL the error is printed and the prompt returns. We chose runtime over a static check so that recursive and mutually recursive functions can work in Lab 5 without a separate resolution pass.
+**Undefined variables.** Reading or assigning a name that was never declared is a **runtime** error: the message has a line number on stderr, and file mode exits 70. In the REPL the error is printed and the prompt returns. We chose runtime over a static check so that recursive and mutually recursive functions work without a separate resolution pass.
 
 **Visibility, storage, and mutability.**
 
 | Binding | Becomes visible | Storage begins | Storage ends | Value or type can change? |
 |---|---|---|---|---|
-| global `fang` | after its declaration finishes running | when the declaration runs | when the program (or REPL session) ends | value: yes, by assignment. Type: yes (dynamically typed). |
-| `fang` inside a block | after its declaration finishes running | when the declaration runs | when the block ends | value: yes, by assignment. Type: yes (dynamically typed). |
+| global `let` | after its declaration finishes running | when the declaration runs | when the program (or REPL session) ends | value: yes, by assignment. Type: yes (dynamically typed). |
+| `let` inside a block | after its declaration finishes running | when the declaration runs | when the block ends, unless a function captured it | value: yes, by assignment. Type: yes (dynamically typed). |
+| function parameter | at the start of the call | when the call begins | when the call ends, unless a function captured it | value: yes, by assignment. Type: yes (dynamically typed). |
+| `def` name | after its declaration runs | when the declaration runs | same as a `let` in that scope | value: yes, it is an ordinary variable. |
 
-Scope (where a name can be seen) and lifetime (how long its storage exists) are the same for blocks, since Viper has no functions yet. Block variables are stack-dynamic: they last for one run of the block. Global variables last for the whole program. Lab 5 revisits this if functions can keep a scope alive after it ends. The interpreter stores environments in a Go map, but that is an implementation detail and not something the language promises.
+Scope (where a name can be seen) and lifetime (how long its storage exists) are not always the same once functions exist. A function keeps the environment it was declared in alive through its closure, so a captured variable lasts as long as the function value can still be reached. Each call gets a fresh environment, so local variables do not persist between calls, and recursive calls do not share parameters. The interpreter stores environments in a Go map and relies on Go's garbage collector, but that is an implementation detail and not something the language promises.
 
 ### Control flow and functions
 
@@ -364,7 +382,7 @@ Defined in Lab 5.
 
 #### Loops
 
-`slither` checks its condition before every pass, so a condition that is falsey at the start means the body never runs. `coil` has three optional clauses, and a missing condition means the loop runs forever. `coil` is desugared when it executes into a block holding the initializer followed by a `slither` loop whose body is the original body plus the increment. The outer block keeps the loop variable from leaking into the enclosing scope. Both loops follow the Lab 4 scope rules.
+`while` checks its condition before every pass, so a condition that is falsey at the start means the body never runs. `for` has three optional clauses, and a missing condition means the loop runs forever. `for` is desugared when it executes into a block holding the initializer followed by a `while` loop whose body is the original body plus the increment. The outer block keeps the loop variable from leaking into the enclosing scope. Both loops follow the Lab 4 scope rules.
 
 #### Logical operators
 
@@ -372,11 +390,39 @@ Defined in Lab 5.
 
 #### Functions
 
-`venom` for functions instead of func and `spit` for its return 
+```
+def add(a, b) {
+  return a + b;
+}
+print(add(1, 2)); // 3
+```
+
+`def name(params) { ... }` declares a function. A function is a value stored under its name, so it can be stored in variables, passed as an argument, and returned from another function. Natives work the same way: `let m = move;` is legal.
+
+- **Calls:** `callee(args)`. The callee can be any expression, so `f()()` works. Arguments are evaluated left to right in the caller's environment.
+- **Scope:** lexical. A call's environment is enclosed by the environment where the function was declared, not the call site.
+- **Fresh state per call:** each call gets its own environment, so locals do not persist between calls and recursion does not share parameters.
+- **Return:** `return expr;` ends the call and hands back the value. Bare `return;` and falling off the end both give `null`. A `return` inside a loop or nested `if` still ends the whole call. A `return` outside a function is a syntax error.
+- **Arity:** a call with the wrong number of arguments is a runtime error (`Expected N arguments but got M.`), for user functions and natives alike. Calling a value that is not a function is a runtime error (`Can only call functions.`).
+- **Closures:** a function keeps the environment it was declared in, so it still sees its captured variables after the enclosing call has ended. Two functions made by separate calls to the same factory have separate captured state.
+- **Recursion:** a function sees its own name through the environment it was declared in, so recursion and mutual recursion work as long as both names are declared before the first call runs.
 
 ## Native functions
 
-None yet.
+Natives are defined in the global environment before any user code runs, so they are ordinary names. They are checked for arity the same way user functions are.
+
+| Name | Arity | Returns | What it does |
+|---|---|---|---|
+| `setup(w, h)` | 2 | null | Replaces the game with a new `w` by `h` board. Both must be whole numbers from 3 to 50. |
+| `render()` | 0 | null | Prints the grid, one character per cell: head `O`, body `o`, apple `*`, empty `.`. |
+| `turn(dir)` | 1 | null | `dir` must be a string. `"w"`, `"a"`, `"s"`, `"d"` set the next direction. Unknown strings, 180-degree reversals, and `null` are ignored. |
+| `move()` | 0 | null | Moves the snake one cell in its current direction. Hitting a wall or itself ends the game. Eating the apple grows the snake, adds 1 to the score, and places a new apple. |
+| `is_over()` | 0 | boolean | `true` after a wall or self collision, or when the board is full. |
+| `score()` | 0 | number | Apples eaten. |
+| `input()` | 0 | string or null | Reads one line from stdin without the line ending. Returns `null` at end of input, so piped programs cannot loop forever. |
+| `str(v)` | 1 | string | Converts any value to its printed form, since `+` never mixes types: `"Score: " + str(score())`. |
+
+A default 10 by 10 game exists if `setup` is never called. The game rules live in package `game`, which imports nothing from the interpreter; the natives are thin wrappers over it.
 
 ## Errors and diagnostics
 
@@ -402,9 +448,7 @@ The first is a lexical error from the scanner. The next four are syntax errors f
 
 ### Syntax error behavior
 
-When the parser rejects a file, it reports every error to stderr and prints nothing to stdout, so a rejected file produces no partial parse output. **Nothing is executed.** The process exits with code 65.
-
-The parser does not stop at the first error. After a syntax error it skips tokens until it reaches a likely statement boundary (just after a `;`, or just before a statement keyword such as `fang`, `hiss`, `if`, `slither`, `coil`, or a brace) and resumes there, so one file can report several errors. Synchronization always consumes at least one token, so it cannot loop forever. To avoid cascading noise, a follow-up error on the same line as the previous reported error is suppressed.
+The parser does not stop at the first error. After a syntax error it skips tokens until it reaches a likely statement boundary (just after a `;`, or just before a statement keyword such as `let`, `def`, `print`, `if`, `while`, `for`, `return`, or a brace) and resumes there, so one file can report several errors. Synchronization always consumes at least one token, so it cannot loop forever. To avoid cascading noise, a follow-up error on the same line as the previous reported error is suppressed.
 
 Syntax errors added in Lab 4:
 
@@ -412,9 +456,16 @@ Syntax errors added in Lab 4:
 |---|---|
 | missing `;` after a variable declaration | `Expect ';' after variable declaration.` |
 | missing `;` after an expression statement | `Expect ';' after expression.` |
-| missing `;` after a `hiss` statement | `Expect ';' after value.` |
+| missing `;` after a `print` statement | `Expect ';' after value.` |
 | missing `}` at the end of a block | `Expect '}' after block.` |
 | left side of `=` is not a variable name | `Invalid assignment target.` |
+
+Runtime errors added in Lab 5:
+
+| Situation | Message |
+|---|---|
+| calling a value that is not a function | `Can only call functions.` |
+| wrong number of arguments | `Expected N arguments but got M.` |
 
 If the scanner reports a lexical error, the file is rejected before parsing starts, and the same stdout and exit code rules apply.
 
@@ -482,13 +533,13 @@ Annotate the message text only, never the `[line N]` prefix.
 
 Lab 4 tests cover: shadowing, nested assignment through two scopes, undefined read, undefined assignment, invalid assignment target, missing `;`, several syntax errors in one file, uninitialized read, and a REPL-style check that a runtime error inside a block does not break the scope afterward.
 
-Lab 5 tests so far cover conditionals (every branch, nested `if`, dangling `else`, `else if` chains), loops (`slither` and `coil`, zero repetitions, no loop-variable leak), and logical operators (short-circuit for both operators, operand values, precedence, chaining, use inside conditions, and an error when the right side does run). The short-circuit tests put `1 / 0` on the skipped side, so they can only pass if that side is never evaluated.
+Lab 5 tests cover conditionals (every branch, nested `if`, dangling `else`, `else if` chains), loops (`while` and `for`, zero repetitions, no loop-variable leak), logical operators (short-circuit for both operators, operand values, precedence, chaining, use inside conditions, and an error when the right side does run), and the natives. The short-circuit tests put `1 / 0` on the skipped side, so they can only pass if that side is never evaluated.
 
 ## Sample code
 
 ```
-fang x = 1 + 2 * 3;
-hiss(x);
+let x = 1 + 2 * 3;
+print(x);
 ```
 
 `./run --parse` output:
@@ -501,12 +552,12 @@ hiss(x);
 Scope example:
 
 ```
-fang x = "outer";
+let x = "outer";
 {
-  fang x = "inner";
-  hiss(x);
+  let x = "inner";
+  print(x);
 }
-hiss(x);
+print(x);
 ```
 
 `./run` output:
@@ -519,9 +570,9 @@ outer
 Logical operator example:
 
 ```
-fang name = dead;
-hiss(name or "guest");
-hiss(false and (1 / 0));
+let name = null;
+print(name or "guest");
+print(false and (1 / 0));
 ```
 
 `./run` output:
@@ -531,29 +582,58 @@ guest
 false
 ```
 
+Function example:
+
+```
+def makeCounter() {
+  let count = 0;
+  def increment() {
+    count = count + 1;
+    return count;
+  }
+  return increment;
+}
+
+let counter = makeCounter();
+print(counter()); // 1
+print(counter()); // 2
+```
+
+`./run` output:
+
+```
+1
+2
+```
+
 ## Design rationale
+
+Viper is a language for a turn-based, text-only Snake game. The Viper program owns the game loop, and built-in functions (`move`, `turn`, `render`, and so on) issue commands to a game model written in Go. The model lives in its own package, `game`, which imports nothing from the scanner, parser, or evaluator, so its rules can be tested in plain Go. The natives are thin wrappers that validate arguments and call one method on the model. The same pattern is used by Karel the Robot and Logo, where the runtime owns the world and the program issues commands.
 
 The language was designed to be dynamically typed and intentionally small enough to implement as an interpreter prototype within three months.
 
 Lab 3 decisions favor strictness over convenience: no implicit conversions, `+` never mixes types, and division by zero is an error. A program that does something surprising fails loudly with a line number instead of quietly producing a value.
 
-Lab 4 continues this. Assignment never creates a variable, so a typo is an error instead of a silent new variable. Undefined names are caught at runtime so that Lab 5 functions can call each other without a separate resolution pass.
+Lab 4 continues this. Assignment never creates a variable, so a typo is an error instead of a silent new variable. Undefined names are caught at runtime so that functions can call each other without a separate resolution pass.
 
-Lab 5 keeps the Lox behavior for `and` and `or`: they return the deciding operand instead of a strict boolean. This costs nothing extra to implement, and it makes `or` usable for default values.
+Lab 5 keeps the Lox behavior for `and` and `or`: they return the deciding operand instead of a strict boolean. This costs nothing extra to implement, and it makes `or` usable for default values. Functions are lexically scoped and capture their defining environment, which is what makes closures such as `makeCounter` work. Keywords use plain spellings (`let`, `print`, `def`, `null`) so the language reads familiarly.
 
 ## Known limitations
 
-- Functions arrive in Lab 5.
+- No lists or other collection types. Directions are strings.
+- One snake, text output only, no real-time input. The game is turn-based.
+- `input()` is not supported in the REPL, because the prompt and `input()` would compete for stdin. (Change this line if you wire up the shared reader.)
 - The REPL reads one line at a time, so a statement cannot span several lines.
 - `--eval` keeps its Lab 3 behavior and does not run declarations or blocks. Use plain `./run` for full programs.
+- Deep recursion is limited. (State what actually happens: either a clean stack-depth runtime error, or that Go's stack is exhausted and the interpreter crashes.)
 
 ## Changelog
 
 | Activity | What changed in the language |
 |---|---|
 | Lab 1 | Defined the language identity, file format, lexical structure, token vocabulary, comments, whitespace rules, numeric literal rules, string rules, scanner errors, and token output format. |
-| Lab 1 (theme and loops) | Reskinned keyword lexemes to a viper theme (fang, hiss, coil, dead). Added the WHILE token and slither keyword for while-style loops. Added the PLUS_PLUS token for the ++ operator. Implemented translation of string escape sequences (\n, \", \\), with a scan error for any unsupported escape. |
+| Lab 1 (theme and loops) | Reskinned keyword lexemes to a viper theme (fang, hiss, coil, dead). Added the WHILE token and slither keyword for while-style loops. Added the PLUS_PLUS token for the ++ operator. Implemented translation of string escape sequences (\n, \", \\), with a scan error for any unsupported escape. In Lab 5 the themed spellings were reverted to plain ones (see Lab 5). |
 | Lab 2 | Defined the grammar and operator precedence (assignment, equality, comparison, term, factor, unary). Added variable declarations, `hiss(...)` printing, blocks, if/else, `slither` and `coil` loops. Defined the `--parse` output format. The parser now returns a single `Program` root node. Removed the `++` operator and the `PLUS_PLUS` token; `++` now scans as two `PLUS` tokens. |
 | Lab 3 | Added the evaluator and runtime values (number, string, boolean, `dead`). Defined value printing (trimmed numbers, `dead`, unquoted strings), truthiness (only `false` and `dead` are falsey), strict typing for operators with no implicit conversion, `+` on two numbers or two strings only, equality across any types (mismatched types are unequal), left-to-right evaluation, and division by zero as a runtime error. Added the runtime error format and exit code 70. `hiss(...)` now prints in `--eval` and the REPL. Added `--eval`. |
 | Lab 4 | Plain `./run <file>` now executes programs: statements run in order and only `hiss` prints. Added environments, `fang` declarations, assignment, and blocks with lexical scope (innermost binding wins). Declaring creates a binding in the current scope; assigning only updates an existing one. Redeclaring in the same scope is allowed. Undefined names are runtime errors (exit 70). Added syntax errors for missing `;` and `}` and for invalid assignment targets, with synchronization and exit 65 before anything runs. The REPL keeps variables across lines and recovers after runtime errors. `tests/lab0/hello.viper` is now a real program. |
-| Lab 5 (in progress) | Added `AND` and `OR` tokens with `and` / `or` keywords. `and` and `or` short-circuit and return the deciding operand, with `or` below `and` in precedence. `if`, `slither` and `coil` now execute. `coil` is desugared into a block and a `slither` loop. |
+| Lab 5 | Added `and` / `or` with short-circuiting that return the deciding operand, with `or` below `and` in precedence. `if`, `while` and `for` now execute; `for` is desugared into a block and a `while` loop. Added functions: `def`, `return`, calls as a postfix operator, arity checking, lexical scope, and closures. Added native functions: `setup`, `render`, `turn`, `move`, `is_over`, `score`, `input`, `str`. Gave the language a purpose (a turn-based Snake game) with the game model in its own Go package. Reverted keyword spellings to `let`, `print`, `for`, `while`, `def`, `return`, `null`. Null values now print as `null`. |
