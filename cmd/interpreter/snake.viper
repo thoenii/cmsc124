@@ -18,7 +18,7 @@ while (running) {
     let key = input();
     let valid = false;
 
-    if (key == "q") {
+    if (key == nil or key == "q") {
         print("Thanks for playing VIPER!");
         print("Final score: " + str(score()));
         running = false;
