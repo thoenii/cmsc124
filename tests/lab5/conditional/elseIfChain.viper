@@ -1,4 +1,4 @@
-fang score = 85;
-if (score >= 90) { hiss("A"); }
-else if (score >= 80) { hiss("B"); } // expect: B
-else { hiss("F"); }
+let score = 85;
+if (score >= 90) { print("A"); }
+else if (score >= 80) { print("B"); } // expect: B
+else { print("F"); }

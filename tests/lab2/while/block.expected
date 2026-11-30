@@ -1,1 +1,1 @@
-(slither true (block (print 1.0)))
+(while true (block (print 1.0)))

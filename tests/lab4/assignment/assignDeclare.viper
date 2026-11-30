@@ -1,11 +1,11 @@
-fang x = "outer";
+let x = "outer";
 {
-  fang x = "inner";
+  let x = "inner";
   x = "changed";
-  hiss(x);   // expect: changed
+  print(x);   // expect: changed
 }
-hiss(x);     // expect: outer
+print(x);     // expect: outer
 {
   x = "changed";
 }
-hiss(x);     // expect: changed
+print(x);     // expect: changed

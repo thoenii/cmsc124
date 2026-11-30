@@ -1,2 +1,2 @@
-fang x = dead;
-hiss(x);   // expect: dead
+let x = nil;
+print(x);   // expect: null

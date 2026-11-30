@@ -1,1 +1,1 @@
-if (x > 1) { hiss(1); } else { hiss(2); }
+if (x > 1) { print(1); } else { print(2); }

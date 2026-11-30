@@ -1,2 +1,2 @@
-if (true) { hiss("yes"); } // expect: yes
-hiss("done");              // expect: done
+if (true) { print("yes"); } // expect: yes
+print("done");              // expect: done

@@ -1,16 +1,16 @@
 if (1 < 2 and 2 < 3) {
-  hiss("both"); // expect: both
+  print("both"); // expect: both
 }
 
 if (false or false) {
-  hiss("no");
+  print("no");
 } else {
-  hiss("neither"); // expect: neither
+  print("neither"); // expect: neither
 }
 
-fang i = 0;
-slither (i < 5 and i != 2) {
-  hiss(i); // expect: 0
+let i = 0;
+while (i < 5 and i != 2) {
+  print(i); // expect: 0
            // expect: 1
   i = i + 1;
 }

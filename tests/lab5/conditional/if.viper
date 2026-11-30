@@ -1,2 +1,2 @@
-if (false) { hiss("never"); }
-hiss("after"); // expect: after
+if (false) { print("never"); }
+print("after"); // expect: after

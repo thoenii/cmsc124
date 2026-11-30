@@ -1,1 +1,1 @@
-coil (;;) hiss(1);
+for (;;) print(1);

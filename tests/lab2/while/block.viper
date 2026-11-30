@@ -1,1 +1,1 @@
-slither (true) { hiss(1); }
+while (true) { print(1); }

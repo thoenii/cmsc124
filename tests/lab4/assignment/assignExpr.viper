@@ -1,4 +1,4 @@
-fang a;
-fang b = (a = 15);
-hiss(a);   // expect: 15
-hiss(b);   // expect: 15
+let a;
+let b = (a = 15);
+print(a);   // expect: 15
+print(b);   // expect: 15

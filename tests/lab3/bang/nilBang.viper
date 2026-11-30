@@ -1,1 +1,1 @@
-!dead; // expect: true
+!nil; // expect: true

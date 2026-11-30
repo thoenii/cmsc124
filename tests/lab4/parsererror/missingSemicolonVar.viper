@@ -1,2 +1,2 @@
-fang x = 1
-hiss(x);   // expect error: Expect ';' after variable declaration
+let x = 1
+print(x);   // expect error: Expect ';' after variable declaration

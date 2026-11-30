@@ -1,5 +1,5 @@
-fang x = y;
-hiss x;
-if true { z } else { dead }
-coil i foo_bar1
-slither i foo_bar1
+let x = y;
+print x;
+if true { z } else { nil }
+for i foo_bar1
+while i foo_bar1

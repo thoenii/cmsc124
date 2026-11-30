@@ -1,1 +1,1 @@
-if (false) { hiss("then"); } else { hiss("else"); } // expect: else
+if (false) { print("then"); } else { print("else"); } // expect: else

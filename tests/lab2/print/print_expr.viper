@@ -1,2 +1,2 @@
-fang x = 5;
-hiss(x * 2);
+let x = 5;
+print(x * 2);

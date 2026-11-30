@@ -1,3 +1,3 @@
-fang x = 10;
-fang y = 20;
-hiss(x + y);   // expect: 30
+let x = 10;
+let y = 20;
+print(x + y);   // expect: 30

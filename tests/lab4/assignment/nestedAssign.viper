@@ -1,10 +1,10 @@
-fang a = 1;
+let a = 1;
 {
-  fang b = 2;
+  let b = 2;
   {
     a = a + b;
-    hiss(a);   // expect: 3
+    print(a);   // expect: 3
   }
-  hiss(b);     // expect: 2
+  print(b);     // expect: 2
 }
-hiss(a);       // expect: 3
+print(a);       // expect: 3

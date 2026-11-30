@@ -1,7 +1,7 @@
-if (true) hiss("yes"); // expect: yes
-if (false) hiss("yes"); else hiss("no"); // expect: no
-if (0) hiss("zero is truthy"); // expect: zero is truthy
-if ("") hiss("empty string is truthy"); // expect: empty string is truthy
-if (dead) hiss("x"); else hiss("dead is falsey"); // expect: dead is falsey
-if (!dead) hiss("not dead"); // expect: not dead
-{ hiss("in block"); } // expect: in block
+if (true) print("yes"); // expect: yes
+if (false) print("yes"); else print("no"); // expect: no
+if (0) print("zero is truthy"); // expect: zero is truthy
+if ("") print("empty string is truthy"); // expect: empty string is truthy
+if (nil) print("x"); else print("nil is falsey"); // expect: nil is falsey
+if (!nil) print("not nil"); // expect: not nil
+{ print("in block"); } // expect: in block

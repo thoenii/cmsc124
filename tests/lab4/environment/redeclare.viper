@@ -1,3 +1,3 @@
-fang x = 1;
-fang x = 2;
-hiss(x);   // expect: 2
+let x = 1;
+let x = 2;
+print(x);   // expect: 2

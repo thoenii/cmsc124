@@ -1,1 +1,1 @@
-hiss("Hello from CMSC 124!");
+print("Hello from CMSC 124!");

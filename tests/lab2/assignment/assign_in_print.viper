@@ -1,2 +1,2 @@
-fang x = 1;
-hiss(x = 5);
+let x = 1;
+print(x = 5);

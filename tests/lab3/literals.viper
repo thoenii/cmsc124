@@ -3,6 +3,6 @@
 "hi"; // expect: hi
 true; // expect: true
 false; // expect: false
-dead; // expect: dead
+nil; // expect: null
 (7); // expect: 7
 ((1)); // expect: 1

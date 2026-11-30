@@ -1,2 +1,2 @@
-fang x = 5;
-fang y;
+let x = 5;
+let y;

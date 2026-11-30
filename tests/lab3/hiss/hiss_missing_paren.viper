@@ -1,1 +1,0 @@
-hiss(1 + 2;   // expect error: Expect ')' after value

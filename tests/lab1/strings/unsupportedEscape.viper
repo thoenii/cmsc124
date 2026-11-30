@@ -1,1 +1,1 @@
-hiss "bad \t escape";
+print "bad \t escape";
