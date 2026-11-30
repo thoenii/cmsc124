@@ -1,4 +1,4 @@
-dead == dead; // expect: true
+nil == nil; // expect: true
 true == true; // expect: true
-dead == false; // expect: false
+nil == false; // expect: false
 0 == false; // expect: false

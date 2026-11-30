@@ -1,1 +1,1 @@
-hiss(1 + 2; // expect error: Expect ')'
+print(1 + 2; // expect error: Expect ')'

@@ -1,1 +1,1 @@
-if () hiss(1);
+if () print(1);

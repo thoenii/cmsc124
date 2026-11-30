@@ -1,8 +1,8 @@
-fang first = true;
-fang second = false;
+let first = true;
+let second = false;
 if (first)
   if (second)
-    hiss("both");
+    print("both");
   else
-    hiss("inner else"); // expect: inner else
-hiss("end");            // expect: end
+    print("inner else"); // expect: inner else
+print("end");            // expect: end

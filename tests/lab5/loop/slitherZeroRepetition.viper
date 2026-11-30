@@ -1,3 +1,3 @@
-fang i = 5;
-slither (i < 3) { hiss("never"); }
-hiss("skipped"); // expect: skipped
+let i = 5;
+while (i < 3) { print("never"); }
+print("skipped"); // expect: skipped

@@ -52,7 +52,7 @@ type WhileStmt struct {
 	Body      Stmt
 }
 
-// VarStmt declares a variable, e.g. `fang x = 5;`
+// VarStmt declares a variable, e.g. `let x = 5;`
 type VarStmt struct {
 	Name        scanner.Token
 	Initializer Expr // nil when there is no "= ..."
@@ -63,18 +63,18 @@ type ExprStmt struct {
 	Expression Expr
 }
 
-// HissStmt prints a value, e.g. `hiss x * 2;`
-type HissStmt struct {
+// PrintStatement prints a value, e.g. `print(x * 2);`
+type PrintStatement struct {
 	Expression Expr
 }
 
-func (ForStmt) stmtNode()   {}
-func (WhileStmt) stmtNode() {}
-func (BlockStmt) stmtNode() {}
-func (IfStmt) stmtNode()    {}
-func (VarStmt) stmtNode()   {}
-func (ExprStmt) stmtNode()  {}
-func (HissStmt) stmtNode()  {}
+func (ForStmt) stmtNode()        {}
+func (WhileStmt) stmtNode()      {}
+func (BlockStmt) stmtNode()      {}
+func (IfStmt) stmtNode()         {}
+func (VarStmt) stmtNode()        {}
+func (ExprStmt) stmtNode()       {}
+func (PrintStatement) stmtNode() {}
 
 // ---------- Expressions ----------
 
@@ -129,7 +129,7 @@ func (AssignExpr) exprNode()   {}
 func (LogicalExpr) exprNode()  {}
 
 // ---------- Functions ----------
-// FunStmt declares a function, e.g. `fun add(a, b) { ... }`
+// FunStmt declares a function, e.g. `fn add(a, b) { ... }`
 type FunStmt struct {
 	Name   scanner.Token
 	Params []scanner.Token
@@ -156,7 +156,7 @@ func (CallExpr) exprNode()   {}
 // ---------- Printing ----------
 
 // PrintProgram prints one line per top-level statement, so the --parse
-// output format (and every tests/lab2 .expected file) stays unchanged.
+// output contains one AST representation per top-level statement.
 func PrintProgram(prog Program) string {
 	lines := make([]string, 0, len(prog.Statements))
 	for _, s := range prog.Statements {
@@ -177,7 +177,7 @@ func PrintStmt(stmt Stmt) string {
 	case ExprStmt:
 		return PrintExpr(s.Expression)
 
-	case HissStmt:
+	case PrintStatement:
 		return "(print " + PrintExpr(s.Expression) + ")"
 
 	case BlockStmt:
@@ -195,7 +195,7 @@ func PrintStmt(stmt Stmt) string {
 		return out + ")"
 
 	case WhileStmt:
-		return "(slither " + PrintExpr(s.Condition) + " " + PrintStmt(s.Body) + ")"
+		return "(while " + PrintExpr(s.Condition) + " " + PrintStmt(s.Body) + ")"
 
 	case ForStmt:
 		init, cond, incr := "_", "_", "_"
@@ -208,7 +208,7 @@ func PrintStmt(stmt Stmt) string {
 		if s.Increment != nil {
 			incr = PrintExpr(s.Increment)
 		}
-		return "(coil " + init + " " + cond + " " + incr + " " + PrintStmt(s.Body) + ")"
+		return "(for " + init + " " + cond + " " + incr + " " + PrintStmt(s.Body) + ")"
 
 	case FunStmt:
 		out := "(fun " + string(s.Name.Lexeme) + " ("
@@ -257,6 +257,11 @@ func PrintExpr(expr Expr) string {
 
 	case AssignExpr:
 		return "(= " + string(e.Name.Lexeme) + " " + PrintExpr(e.Value) + ")"
+
+	case LogicalExpr:
+		return "(" + string(e.Operator.Lexeme) + " " +
+			PrintExpr(e.Left) + " " +
+			PrintExpr(e.Right) + ")"
 
 	case CallExpr:
 		out := "(call " + PrintExpr(e.Callee)

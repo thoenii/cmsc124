@@ -1,2 +1,2 @@
-{ fang inner = 1; }
-hiss(inner);   // expect runtime error: Undefined variable 'inner'.
+{ let inner = 1; }
+print(inner);   // expect runtime error: Undefined variable 'inner'.

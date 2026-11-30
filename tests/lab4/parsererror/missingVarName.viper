@@ -1,1 +1,1 @@
-fang = 1; // expect error: Expect variable name
+let = 1; // expect error: Expect variable name

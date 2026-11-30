@@ -1,6 +1,6 @@
-fang x = "outer";
+let x = "outer";
 {
-  fang x = "inner";
-  hiss(x);   // expect: inner
+  let x = "inner";
+  print(x);   // expect: inner
 }
-hiss(x);     // expect: outer
+print(x);     // expect: outer

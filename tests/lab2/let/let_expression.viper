@@ -1,1 +1,1 @@
-fang total = (1 + 2) * 3;
+let total = (1 + 2) * 3;

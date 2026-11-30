@@ -1,6 +1,6 @@
-fang a = true;
-fang b = false;
+let a = true;
+let b = false;
 if (a) {
-  if (b) { hiss("ab"); }
-  else { hiss("a only"); } // expect: a only
+  if (b) { print("ab"); }
+  else { print("a only"); } // expect: a only
 }

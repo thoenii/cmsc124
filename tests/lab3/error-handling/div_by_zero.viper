@@ -1,1 +1,1 @@
-hiss (10 / 0); // expect runtime error: Division by zero.
+print (10 / 0); // expect runtime error: Division by zero.

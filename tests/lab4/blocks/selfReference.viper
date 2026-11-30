@@ -1,5 +1,5 @@
-fang a = "outer";
+let a = "outer";
 {
-  fang a = a;
-  hiss(a);   // expect: outer
+  let a = a;
+  print(a);   // expect: outer
 }

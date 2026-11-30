@@ -1,3 +1,3 @@
-hiss "quote: \" done";
-hiss "backslash: \\ done";
-hiss "newline: \n done";
+print "quote: \" done";
+print "backslash: \\ done";
+print "newline: \n done";

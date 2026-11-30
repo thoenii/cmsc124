@@ -1,2 +1,2 @@
-fang greeting = "hello"
-hiss greeting
+let greeting = "hello"
+print greeting

@@ -1,1 +1,1 @@
-coil (i = 0; i < 3; i = i + 1) hiss(i);
+for (i = 0; i < 3; i = i + 1) print(i);

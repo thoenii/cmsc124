@@ -1,1 +1,1 @@
-coil fang i = 0; i < 3; i = i + 1) hiss(i);
+for let i = 0; i < 3; i = i + 1) print(i);

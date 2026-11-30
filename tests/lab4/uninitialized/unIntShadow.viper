@@ -1,5 +1,5 @@
-fang x = 1;
+let x = 1;
 {
-  fang x;
-  hiss(x);   // expect runtime error: Variable 'x' is not initialized.
+  let x;
+  print(x);   // expect runtime error: Variable 'x' is not initialized.
 }

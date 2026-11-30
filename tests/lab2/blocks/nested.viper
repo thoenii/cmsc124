@@ -1,1 +1,1 @@
-{ fang x = 1; { fang y = 2; } }
+{ let x = 1; { let y = 2; } }

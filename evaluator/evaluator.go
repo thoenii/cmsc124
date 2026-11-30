@@ -185,7 +185,7 @@ func (i *Interpreter) Exec(stmt parser.Stmt) error {
 		_, err := i.Evaluate(s.Expression)
 		return err
 
-	case parser.HissStmt:
+	case parser.PrintStatement:
 		val, err := i.Evaluate(s.Expression)
 		if err != nil {
 			return err
