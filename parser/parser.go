@@ -42,19 +42,19 @@ func (p *Parser) ParseProgram() (Program, error) {
 
 // ---------- Statements ----------
 
-// declaration: a fang (variable) declaration, or any other statement.
+// declaration: a let (variable) declaration, or any other statement.
 func (p *Parser) declaration() (Stmt, error) {
-	
+
 	if p.match(scanner.LET) {
 		return p.varDeclaration()
 	}
-	if p.match(scanner.FUN) { // ASSUMED token name
+	if p.match(scanner.FUN) {
 		return p.funDeclaration()
 	}
 	return p.statement()
 }
 
-// varDeclaration parses 'fang name;' or 'fang name = expr;'
+// varDeclaration parses 'let name;' or 'let name = expr;'
 func (p *Parser) varDeclaration() (Stmt, error) {
 	if !p.check(scanner.IDENTIFIER) {
 		return nil, fmt.Errorf("[line %d] Expect variable name", p.peek().Line)
@@ -77,7 +77,7 @@ func (p *Parser) varDeclaration() (Stmt, error) {
 	return VarStmt{Name: name, Initializer: initializer}, nil
 }
 
-// statement: a hiss (print) statement, or a plain expression statement.
+// statement: a print (print) statement, or a plain expression statement.
 func (p *Parser) statement() (Stmt, error) {
 	if p.match(scanner.FOR) {
 		return p.forStatement()
@@ -98,16 +98,16 @@ func (p *Parser) statement() (Stmt, error) {
 	if p.match(scanner.PRINT) {
 		return p.printStatement()
 	}
-	if p.match(scanner.RETURN) { // ASSUMED token name
+	if p.match(scanner.RETURN) {
 		return p.returnStatement()
 	}
 	return p.expressionStatement()
 }
 
-// printStatement parses 'hiss(expr);'
+// printStatement parses 'print(expr);'
 func (p *Parser) printStatement() (Stmt, error) {
 	if !p.match(scanner.LEFT_PAREN) {
-		return nil, fmt.Errorf("[line %d] Expect '(' after hiss", p.peek().Line)
+		return nil, fmt.Errorf("[line %d] Expect '(' after print", p.peek().Line)
 	}
 	expr, err := p.expression()
 	if err != nil {
@@ -119,7 +119,7 @@ func (p *Parser) printStatement() (Stmt, error) {
 	if !p.match(scanner.SEMICOLON) {
 		return nil, fmt.Errorf("[line %d] Expect ';' after value", p.peek().Line)
 	}
-	return HissStmt{Expression: expr}, nil
+	return PrintStatement{Expression: expr}, nil
 }
 
 // expressionStatement parses `expr;`
@@ -189,11 +189,11 @@ func (p *Parser) ifStatement() (Stmt, error) {
 
 // forStatement parses `for (initializer; condition; increment) body`
 func (p *Parser) forStatement() (Stmt, error) {
-	if _, err := p.consume(scanner.LEFT_PAREN, "Expect '(' after 'coil'"); err != nil {
+	if _, err := p.consume(scanner.LEFT_PAREN, "Expect '(' after 'for'"); err != nil {
 		return nil, err
 	}
 
-	//initialiazer
+	//initializer
 	var initializer Stmt
 	var err error
 	if p.match(scanner.SEMICOLON) {
@@ -239,7 +239,7 @@ func (p *Parser) forStatement() (Stmt, error) {
 
 // whileStatement parses while condition statements
 func (p *Parser) whileStatement() (Stmt, error) {
-	if _, err := p.consume(scanner.LEFT_PAREN, "Expect '(' after 'slither'"); err != nil {
+	if _, err := p.consume(scanner.LEFT_PAREN, "Expect '(' after 'while'"); err != nil {
 		return nil, err
 	}
 	condition, err := p.expression()
@@ -514,7 +514,7 @@ func (p *Parser) funDeclaration() (Stmt, error) {
 				return nil, err
 			}
 			params = append(params, param)
-			if !p.match(scanner.COMMA) { // ASSUMED token name
+			if !p.match(scanner.COMMA) {
 				break
 			}
 		}
