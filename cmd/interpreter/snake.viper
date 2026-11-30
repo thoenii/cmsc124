@@ -1,25 +1,65 @@
 setup(12, 8);
-fang running = true;
 
-slither (running) {
-  render();
-  hiss("w/a/s/d + Enter to steer, q to quit");
-  fang key = input();
+let running = true;
+let message = "Collect apples and avoid collisions!";
 
-  if (key == "q") {
-    running = false;
-  } else {
-    if (key == "w") { turn("up"); }
-    if (key == "s") { turn("down"); }
-    if (key == "a") { turn("left"); }
-    if (key == "d") { turn("right"); }
+while (running) {
+    render();
 
-    move();
+    print("          [W]          ");
+    print("      [A] [S] [D]      ");
+    print("");
+    print("  WASD - Steer");
+    print("  Q    - Quit");
+    print("");
+    print(message);
+    print("Enter your move:");
 
-    if (over()) {
-      render();
-      hiss("Game over! Final score: " + str(score()));
-      running = false;
+    let key = input();
+    let valid = false;
+
+    if (key == nil or key == "q") {
+        print("Thanks for playing VIPER!");
+        print("Final score: " + str(score()));
+        running = false;
+    } else {
+        if (key == "w") {
+            turn("up");
+            valid = true;
+        }
+
+        if (key == "a") {
+            turn("left");
+            valid = true;
+        }
+
+        if (key == "s") {
+            turn("down");
+            valid = true;
+        }
+
+        if (key == "d") {
+            turn("right");
+            valid = true;
+        }
+
+        if (valid) {
+            move();
+            message = "Collect apples and avoid collisions!";
+
+            if (is_over()) {
+                render();
+
+                print("==========================");
+                print("       GAME OVER!");
+                print("  Final score: " + str(score()));
+                print("==========================");
+                print("Thanks for playing VIPER!");
+
+                running = false;
+            }
+        } else {
+            message = "Invalid input! Use WASD only.";
+        }
     }
-  }
 }

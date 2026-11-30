@@ -46,7 +46,7 @@ func newGameNatives(w *World) []*NativeFn {
 			if w.G == nil {
 				return nil, fmt.Errorf("render: %w", errNoGame)
 			}
-			fmt.Print(w.G.Render())
+			fmt.Print(w.G.RenderArcade())
 			return nil, nil
 		}),
 
@@ -83,8 +83,8 @@ func newGameNatives(w *World) []*NativeFn {
 			return float64(w.G.Score), nil
 		}),
 
-		// over(): true once the snake has hit a wall or itself, or the board is full.
-		NewNative("over", 0, func(_ []Value) (Value, error) {
+		// is_over(): true once the snake has hit a wall or itself, or the board is full.
+		NewNative("is_over", 0, func(_ []Value) (Value, error) {
 			if w.G == nil {
 				return nil, fmt.Errorf("over: %w", errNoGame)
 			}
