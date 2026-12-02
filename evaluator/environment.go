@@ -4,11 +4,13 @@ import (
 	"cmsc124/scanner"
 )
 
+// Environment holds one scope's bindings and a link to the scope enclosing it.
 type Environment struct {
 	values    map[string]any
 	enclosing *Environment
 }
 
+// NewEnvironment creates an empty scope inside enclosing (nil for the globals).
 func NewEnvironment(enclosing *Environment) *Environment {
 	return &Environment{
 		values:    make(map[string]any),
@@ -16,6 +18,7 @@ func NewEnvironment(enclosing *Environment) *Environment {
 	}
 }
 
+// uninitialized marks a variable declared with no value, like `let x;`.
 type uninitialized struct{}
 
 // Define always creates (or overwrites) the name in THIS environment only.
