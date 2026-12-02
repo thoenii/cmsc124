@@ -1,63 +1,65 @@
-// Snake position changes with each key press.
-// dx and dy exist only inside their block; headX and headY are global.
+setup(12, 8);
 
-let headX = 5;
-let headY = 5;
+let running = true;
+let message = "Collect apples and avoid collisions!";
 
-print("Start");
-print("x:");
-print(headX);
-print("y:");
-print(headY);
+while (running) {
+    render();
 
-// key: up (y shrinks, because row 0 is the top of the board)
-{
-  let dx = 0;
-  let dy = -1;
-  headX = headX + dx;
-  headY = headY + dy;
+    print("          [W]          ");
+    print("      [A] [S] [D]      ");
+    print("");
+    print("  WASD - Steer");
+    print("  Q    - Quit");
+    print("");
+    print(message);
+    print("Enter your move:");
+
+    let key = input();
+    let valid = false;
+
+    if (key == nil or key == "q") {
+        print("Thanks for playing VIPER!");
+        print("Final score: " + str(score()));
+        running = false;
+    } else {
+        if (key == "w") {
+            turn("up");
+            valid = true;
+        }
+
+        if (key == "a") {
+            turn("left");
+            valid = true;
+        }
+
+        if (key == "s") {
+            turn("down");
+            valid = true;
+        }
+
+        if (key == "d") {
+            turn("right");
+            valid = true;
+        }
+
+        if (valid) {
+            move();
+            message = "Collect apples and avoid collisions!";
+
+            if (is_over()) {
+                render();
+
+                print("==========================");
+                print("       GAME OVER!");
+                print("  Final score: " + str(score()));
+                print("==========================");
+                print("Thanks for playing VIPER!");
+
+                running = false;
+            }
+        } else {
+            message = "Invalid input! Use WASD only.";
+        }
+    }
 }
-print("After up");
-print("x:");
-print(headX);
-print("y:");
-print(headY);
-
-// key: right
-{
-  let dx = 1;
-  let dy = 0;
-  headX = headX + dx;
-  headY = headY + dy;
-}
-print("After right");
-print("x:");
-print(headX);
-print("y:");
-print(headY);
-
-// key: down (y grows)
-{
-  let dx = 0;
-  let dy = 1;
-  headX = headX + dx;
-  headY = headY + dy;
-}
-print("After down");
-print("x:");
-print(headX);
-print("y:");
-print(headY);
-
-// key: left
-{
-  let dx = -1;
-  let dy = 0;
-  headX = headX + dx;
-  headY = headY + dy;
-}
-print("After left");
-print("x:");
-print(headX);
-print("y:");
-print(headY);
