@@ -9,104 +9,69 @@ import (
 	"os"
 )
 
+// main picks a mode from the command-line arguments.
+// Anything that doesn't match a known shape prints the usage line and exits 64.
 func main() {
-	args := os.Args[1:] // grab CLI args, skip program name
+	args := os.Args[1:]
 
 	switch {
 	case len(args) == 0:
-		// no arguments: start the interactive REPL
 		runRepl()
-
 	case len(args) == 2 && args[0] == "--tokenize":
-		// tokenize flag: scan one file and print its token stream
-		runFile(args[1])
-
+		runTokenizeFile(args[1])
 	case len(args) == 2 && args[0] == "--parse":
-		// for parsing
 		runParseFile(args[1])
-
 	case len(args) == 2 && args[0] == "--eval":
 		runEvalFile(args[1])
-
 	case len(args) == 1:
 		runProgramFile(args[0])
-
 	default:
 		fmt.Fprintln(os.Stderr, "Usage: ./run [--tokenize | --parse | --eval] <file>")
-		os.Exit(64) // exit code 64: bad usage
+		os.Exit(64)
 	}
 }
 
-// safely turns any Go panic into an ordinary error so no stack trace reaches the user.
+// safely runs f and turns any Go panic into an ordinary error,
+// so a host stack trace never reaches the user.
 func safely(f func() error) (err error) {
 	defer func() {
-		if r := recover(); r != nil {
+		r := recover()
+		if r != nil {
 			err = fmt.Errorf("Runtime error: internal error: %v", r)
 		}
 	}()
 	return f()
 }
 
-// runFile reads a source file, scans it into tokens, and prints them.
-// Exits 65 if the scanner reported any error, 0 on a fully clean scan.
-func runFile(path string) {
+// readSource reads a file's contents, exiting 64 if it can't be read.
+func readSource(path string) string {
 	source, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Could not read file %q: %v\n", path, err)
 		os.Exit(64)
 	}
-
-	sc := scanner.NewScanner(string(source))
-	tokens := sc.ScanTokens()
-
-	// print each token in the frozen Token(...) format, kept inline here
-	// rather than as a shared method since Token has no String() method defined
-	for _, tok := range tokens {
-		var literal interface{} = "null"
-		if tok.Literal != nil {
-			literal = tok.Literal
-		}
-		fmt.Printf("Token(type=%s, lexeme=%s, literal=%v, line=%d)\n", tok.Type, tok.Lexeme, literal, tok.Line)
-	}
-
-	// only exit 65 once the whole file has been scanned, per the "keep
-	// scanning after an error" contract - never bail out mid-scan
-	if sc.HadError() {
-		os.Exit(65)
-	}
-	os.Exit(0)
+	return string(source)
 }
 
-// runParseFile scans a file, parses its tokens, and prints the AST.
-func runParseFile(path string) {
-	source, err := os.ReadFile(path)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Could not read file %q: %v\n", path, err)
-		os.Exit(64)
-	}
-
-	sc := scanner.NewScanner(string(source))
+// loadProgram reads, scans, and parses a file, exiting 64 or 65 on failure.
+// Callers only ever receive a valid program, and nothing has run yet.
+func loadProgram(path string) parser.Program {
+	sc := scanner.NewScanner(readSource(path))
 	tokens := sc.ScanTokens()
-
-	// Stop if scanning encountered an error.
 	if sc.HadError() {
 		os.Exit(65)
 	}
 
-	p := parser.NewParser(tokens)
-	prog, err := p.ParseProgram()
+	prog, err := parser.NewParser(tokens).ParseProgram()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(65)
 	}
-
-	// An empty program must print nothing, not a blank line.
-	if out := parser.PrintProgram(prog); out != "" {
-		fmt.Println(out)
-	}
-	os.Exit(0)
+	return prog
 }
 
+// execStmt runs one statement. An expression statement also prints its
+// value, which is what --eval and the REPL show; everything else goes to Exec.
 func execStmt(interp *evaluator.Interpreter, stmt parser.Stmt) error {
 	switch s := stmt.(type) {
 	case parser.ExprStmt:
@@ -117,29 +82,94 @@ func execStmt(interp *evaluator.Interpreter, stmt parser.Stmt) error {
 		fmt.Println(evaluator.Stringify(val))
 		return nil
 	default:
-		// everything else: Exec handles it (hiss prints inside Exec)
 		return interp.Exec(stmt)
 	}
 }
 
-/*
-runRepl reads one line at a time from stdin, scans it, parses it, and prints
-the value of each statement. A bad line must not kill the session, so errors
-from a single line are reported and the loop continues to the next prompt.
-*/
+// runTokenizeFile scans a file and prints its token stream.
+// It scans the whole file even after an error, then exits 65 if any occurred.
+func runTokenizeFile(path string) {
+	sc := scanner.NewScanner(readSource(path))
+	tokens := sc.ScanTokens()
+
+	// Printed inline because Token has no String() method.
+	for _, tok := range tokens {
+		var literal interface{} = "null"
+		if tok.Literal != nil {
+			literal = tok.Literal
+		}
+		fmt.Printf("Token(type=%s, lexeme=%s, literal=%v, line=%d)\n", tok.Type, tok.Lexeme, literal, tok.Line)
+	}
+
+	if sc.HadError() {
+		os.Exit(65)
+	}
+	os.Exit(0)
+}
+
+// runParseFile parses a file and prints its tree, one line per top-level statement.
+func runParseFile(path string) {
+	prog := loadProgram(path)
+
+	// An empty program prints nothing, not a blank line.
+	out := parser.PrintProgram(prog)
+	if out != "" {
+		fmt.Println(out)
+	}
+	os.Exit(0)
+}
+
+// runEvalFile evaluates each statement and prints expression values (Lab 3 behavior).
+// Exits 70 on the first runtime error.
+func runEvalFile(path string) {
+	prog := loadProgram(path)
+	interpreter := evaluator.NewInterpreter()
+
+	for _, stmt := range prog.Statements {
+		err := safely(func() error {
+			return execStmt(interpreter, stmt)
+		})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(70)
+		}
+	}
+	os.Exit(0)
+}
+
+// runProgramFile executes a program. Only print produces output.
+// Exits 70 on the first runtime error; earlier output stays printed.
+func runProgramFile(path string) {
+	prog := loadProgram(path)
+	interpreter := evaluator.NewInterpreter()
+
+	for _, stmt := range prog.Statements {
+		err := safely(func() error {
+			return interpreter.Exec(stmt)
+		})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(70)
+		}
+	}
+	os.Exit(0)
+}
+
+// runRepl scans, parses, and runs one line at a time, reporting errors without ending the session.
+// One interpreter is reused, so variables persist between lines.
 func runRepl() {
-	scannerInput := bufio.NewScanner(os.Stdin)
+	input := bufio.NewScanner(os.Stdin)
 	interpreter := evaluator.NewInterpreter()
 
 	for {
 		fmt.Print("> ")
-		if !scannerInput.Scan() {
+		if !input.Scan() {
 			break
 		}
 
-		s := scanner.NewScanner(scannerInput.Text())
-		tokens := s.ScanTokens()
-		if s.HadError() {
+		sc := scanner.NewScanner(input.Text())
+		tokens := sc.ScanTokens()
+		if sc.HadError() {
 			continue
 		}
 
@@ -150,7 +180,9 @@ func runRepl() {
 		}
 
 		for _, stmt := range prog.Statements {
-			err := safely(func() error { return execStmt(interpreter, stmt) })
+			err := safely(func() error {
+				return execStmt(interpreter, stmt)
+			})
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				break
@@ -158,73 +190,7 @@ func runRepl() {
 		}
 	}
 
-	if err := scannerInput.Err(); err != nil {
+	if err := input.Err(); err != nil {
 		fmt.Fprintln(os.Stderr, "input error:", err)
 	}
-}
-
-// runEvalFile scans, parses, then evaluates each expression statement and
-// prints its value. Static errors exit 65; runtime errors exit 70.
-func runEvalFile(path string) {
-	source, err := os.ReadFile(path)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Could not read file %q: %v\n", path, err)
-		os.Exit(64)
-	}
-
-	sc := scanner.NewScanner(string(source))
-	tokens := sc.ScanTokens()
-	if sc.HadError() {
-		os.Exit(65)
-	}
-
-	p := parser.NewParser(tokens)
-	prog, err := p.ParseProgram()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(65)
-	}
-
-	interpreter := evaluator.NewInterpreter()
-
-	for _, stmt := range prog.Statements {
-		err := safely(func() error { return execStmt(interpreter, stmt) })
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(70)
-		}
-	}
-	os.Exit(0)
-}
-
-func runProgramFile(path string) {
-	source, err := os.ReadFile(path)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Could not read file %q: %v\n", path, err)
-		os.Exit(64)
-	}
-
-	sc := scanner.NewScanner(string(source))
-	tokens := sc.ScanTokens()
-	if sc.HadError() {
-		os.Exit(65)
-	}
-
-	p := parser.NewParser(tokens)
-	prog, err := p.ParseProgram()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(65)
-	}
-
-	interpreter := evaluator.NewInterpreter()
-
-	for _, stmt := range prog.Statements {
-		err := safely(func() error { return interpreter.Exec(stmt) })
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(70)
-		}
-	}
-	os.Exit(0)
 }
