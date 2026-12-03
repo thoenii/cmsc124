@@ -1,20 +1,21 @@
 // Package game is the model for Viper's Snake game: board, snake, apple, and
-// the movement and collision rules.
+// the movement and collision rules. It knows nothing about the interpreter.
 package game
 
 import (
-	"math/rand"
 	"fmt"
-	"strings"
+	"math/rand"
 )
 
+// Point is a cell on the board. X grows rightward and Y grows downward.
 type Point struct {
 	X, Y int
 }
 
+// Game is the whole board state. Snake[0] is the head.
 type Game struct {
 	Width, Height int
-	Snake         []Point // Snake[0] is the head
+	Snake         []Point
 	Dir           Point
 	Apple         Point
 	Score         int
@@ -22,21 +23,24 @@ type Game struct {
 	rng           *rand.Rand
 }
 
+// NewGame creates a board with a one-cell snake in the middle, heading right.
+// The seed is stored in the game so apple placement can be repeated in tests.
 func NewGame(w, h int, seed int64) *Game {
-	source := rand.NewSource(seed) 	//stored in the game struct so that the apple can be seeded
+	source := rand.NewSource(seed)
 
 	g := &Game{
-		Width: w, Height: h,
-		Snake: []Point{{w / 2, h / 2}},
-		Dir:   Point{1, 0},
-		rng:   rand.New(source),
+		Width:  w,
+		Height: h,
+		Snake:  []Point{{w / 2, h / 2}},
+		Dir:    Point{1, 0},
+		rng:    rand.New(source),
 	}
 	g.placeApple()
 	return g
 }
 
 // placeApple picks from the list of free cells instead of retrying randomly,
-// so a nearly full grid cannot loop. A full grid ends the game (a win).
+// so a nearly full grid cannot loop. A full grid ends the game as a win.
 func (g *Game) placeApple() {
 	var free []Point
 	for y := 0; y < g.Height; y++ {
@@ -47,15 +51,15 @@ func (g *Game) placeApple() {
 			}
 		}
 	}
+
 	if len(free) == 0 {
 		g.Over = true
 		return
 	}
-	count := len(free)        // how many free cells there are
-	pick := g.rng.Intn(count) // a random number from 0 to count-1
-	g.Apple = free[pick]      // the free cell at that index
+	g.Apple = free[g.rng.Intn(len(free))]
 }
 
+// onSnake reports whether any part of the snake is on p.
 func (g *Game) onSnake(p Point) bool {
 	for _, s := range g.Snake {
 		if s == p {
@@ -65,7 +69,29 @@ func (g *Game) onSnake(p Point) bool {
 	return false
 }
 
+// outOfBounds reports whether p is outside the board.
+func (g *Game) outOfBounds(p Point) bool {
+	return p.X < 0 || p.X >= g.Width || p.Y < 0 || p.Y >= g.Height
+}
+
+// hitsBody reports whether next lands on the snake's body.
+// The tail cell is vacated this turn unless the snake is eating, so it is safe to enter.
+func (g *Game) hitsBody(next Point, eating bool) bool {
+	body := g.Snake
+	if !eating {
+		body = g.Snake[:len(g.Snake)-1]
+	}
+
+	for _, s := range body {
+		if s == next {
+			return true
+		}
+	}
+	return false
+}
+
 // Move advances the snake one cell in its current direction.
+// Hitting a wall or the body ends the game; reaching the apple grows the snake.
 func (g *Game) Move() {
 	if g.Over {
 		return
@@ -73,140 +99,29 @@ func (g *Game) Move() {
 
 	head := g.Snake[0]
 	next := Point{head.X + g.Dir.X, head.Y + g.Dir.Y}
+	eating := next == g.Apple
 
-	if next.X < 0 || next.X >= g.Width || next.Y < 0 || next.Y >= g.Height {
+	if g.outOfBounds(next) || g.hitsBody(next, eating) {
 		g.Over = true
 		return
 	}
 
-	eating := next == g.Apple
-
-	// When not eating, the tail cell is vacated this turn, so moving into
-	// it is legal. When eating, the tail stays, so the whole body counts.
-	body := g.Snake
-	if !eating {
-		tail := len(g.Snake) - 1
-		body = g.Snake[:tail] // everything except the tail
-	}
-	for _, s := range body {
-		if s == next {
-			g.Over = true
-			return
-		}
-	}
-
 	g.Snake = append([]Point{next}, g.Snake...)
-	if eating {
-		g.Score++
-		g.placeApple() // after the new head is in, so the apple can't spawn under it
-	} else {
-		last := len(g.Snake) - 1
-		g.Snake = g.Snake[:last] // drop the tail
+	if !eating {
+		g.Snake = g.Snake[:len(g.Snake)-1]
+		return
 	}
+
+	g.Score++
+	// The new head is already in place, so the apple cannot spawn under it.
+	g.placeApple()
 }
 
-// Render returns the board as text, one row per line, ending in a newline.
-// H is the head, o is the body, * is the apple, . is an empty cell.
-func (g *Game) Render() string {
-	var sb strings.Builder
-
-	// Go through the board row by row (y), and within each row cell by cell (x)
-	for y := 0; y < g.Height; y++ {
-		for x := 0; x < g.Width; x++ {
-			p := Point{x, y}
-
-			switch {
-			case p == g.Snake[0]:	// head
-				sb.WriteByte('H')
-			case g.onSnake(p):		// body
-				sb.WriteByte('o')
-			case p == g.Apple && !g.Over:
-				sb.WriteByte('*')	// apple ; hide if the game is over
-			default:
-				sb.WriteByte('.')	// empty cell
-			}
-		}
-		sb.WriteByte('\n')
-	}
-	return sb.String()
-}
-
-func (g *Game) RenderArcade() string {
-    var sb strings.Builder
-
-    // Terminal colors
-    const green = "\033[92m"
-    const body = "\033[32m"
-    const red = "\033[91m"
-    const gray = "\033[90m"
-    const reset = "\033[0m"
-
-    // Clear terminal
-    sb.WriteString("\033[2J\033[H")
-
-    // Game title
-    sb.WriteString(green)
-    sb.WriteString("╔════════════════════════════╗\n")
-    sb.WriteString("║         V I P E R          ║\n")
-    sb.WriteString("╚════════════════════════════╝\n")
-    sb.WriteString(reset)
-
-    // Score and snake length
-    fmt.Fprintf(&sb, "\n SCORE: %03d    LENGTH: %d\n\n",
-        g.Score, len(g.Snake))
-
-    // Top border
-    sb.WriteString(green + "┌")
-    sb.WriteString(strings.Repeat("─", g.Width*2))
-    sb.WriteString("┐" + reset + "\n")
-
-    // Game board
-    for y := 0; y < g.Height; y++ {
-        sb.WriteString(green + "│" + reset)
-
-        for x := 0; x < g.Width; x++ {
-            p := Point{x, y}
-
-            switch {
-            case p == g.Snake[0]:
-                sb.WriteString(green + "██" + reset)
-
-            case g.onSnake(p):
-                sb.WriteString(body + "▓▓" + reset)
-
-            case p == g.Apple && !g.Over:
-                sb.WriteString(red + "● " + reset)
-
-            default:
-                sb.WriteString(gray + "· " + reset)
-            }
-        }
-
-        sb.WriteString(green + "│" + reset + "\n")
-    }
-
-    // Bottom border
-    sb.WriteString(green + "└")
-    sb.WriteString(strings.Repeat("─", g.Width*2))
-    sb.WriteString("┘" + reset + "\n")
-
-    // Game status
-    if g.Over {
-        sb.WriteString(red + "\n     GAME OVER!\n" + reset)
-    } else {
-        sb.WriteString(green + "\n     ● PLAYING\n" + reset)
-    }
-
-    return sb.String()
-}
-
-// Turn sets the direction to "up", "down", "left" or "right". 
-// A turn that would reverse a snake longer than one cell is ignored, since it would
-// run the head into the neck.
+// Turn sets the direction to "up", "down", "left" or "right".
+// A reversal is ignored once the snake has a neck, since it would run the head into it.
 func (g *Game) Turn(dir string) error {
 	var d Point
 
-	// The screen's y axis points down, so "up" is y = -1 and "down" is y = +1
 	switch dir {
 	case "up":
 		d = Point{0, -1}
@@ -219,11 +134,11 @@ func (g *Game) Turn(dir string) error {
 	default:
 		return fmt.Errorf("unknown direction %q (use up, down, left or right).", dir)
 	}
-	// A one-cell snake has no neck, so it may turn around freely.
-	// direction reverses when the new direction is the negative of the current direction
-	if len(g.Snake) > 1 && d.X == -g.Dir.X && d.Y == -g.Dir.Y {
+
+	reversing := d.X == -g.Dir.X && d.Y == -g.Dir.Y
+	if len(g.Snake) > 1 && reversing {
 		return nil
 	}
-	g.Dir = d // for next move get direction
+	g.Dir = d
 	return nil
 }

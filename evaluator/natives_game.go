@@ -1,108 +1,117 @@
-// natives_game.go connects Viper to package game. World holds a swappable
-// pointer to the current game; the natives are thin wrappers that validate
-// arguments and call one game method. They read World.G at call time so
-// setup() can replace the game.
 package evaluator
 
 import (
 	"errors"
 	"fmt"
 	"math"
-	"time"	// for the random number geneator seed
+	"time"
 
 	"cmsc124/game"
 )
 
-// World holds the current game. G is nil until setup() is called.
-// NewInterpreter creates one World and hands it to all the natives.
+const (
+	minBoardSize = 3
+	maxBoardSize = 50
+)
+
+// World holds the current game, which is nil until setup() is called.
+// NewInterpreter creates one World and hands it to every native.
 type World struct {
 	G *game.Game
 }
 
-// errNoGame is the shared message for natives called before setup()
+// errNoGame is the shared message for natives called before setup().
 var errNoGame = errors.New("no game yet; call setup(w, h) first.")
 
-// newGameNatives returns setup, render, turn, move, score and over, bound to w.
+// current returns the active game, or an error naming the native that needs one.
+func (w *World) current(name string) (*game.Game, error) {
+	if w.G == nil {
+		return nil, fmt.Errorf("%s: %w", name, errNoGame)
+	}
+	return w.G, nil
+}
+
+// newGameNatives returns setup, render, turn, move, score and is_over, bound to w.
 func newGameNatives(w *World) []*NativeFn {
 	return []*NativeFn{
-
-		// setup(w, h): create a new w x h board, replacing any existing game
 		NewNative("setup", 2, func(args []Value) (Value, error) {
-			// Viper numbers are float64, so check if they are whole and >= 1.
-			width, err := positiveInt("setup", "w", args[0])
+			width, err := boardSize("setup", "w", args[0])
 			if err != nil {
 				return nil, err
 			}
-			height, err := positiveInt("setup", "h", args[1])
+			height, err := boardSize("setup", "h", args[1])
 			if err != nil {
 				return nil, err
 			}
-			w.G = game.NewGame(width, height, time.Now().UnixNano())	//for seeding the apple
+
+			// Seeded by the clock, so apple placement differs every run.
+			w.G = game.NewGame(width, height, time.Now().UnixNano())
 			return nil, nil
 		}),
 
-		// render(): prints the board to stdout, using H for the head, o for the body, * for the apple, and . for empty cells.
 		NewNative("render", 0, func(_ []Value) (Value, error) {
-			if w.G == nil {
-				return nil, fmt.Errorf("render: %w", errNoGame)
+			g, err := w.current("render")
+			if err != nil {
+				return nil, err
 			}
-			fmt.Print(w.G.RenderArcade())
+			fmt.Print(g.RenderArcade())
 			return nil, nil
 		}),
 
-		// turn(dir): set the direction to "up", "down", "left" or "right".
 		NewNative("turn", 1, func(args []Value) (Value, error) {
 			dir, ok := args[0].(string)
 			if !ok {
 				return nil, errors.New("turn: dir must be a string.")
 			}
-			if w.G == nil {
-				return nil, fmt.Errorf("turn: %w", errNoGame)
+			g, err := w.current("turn")
+			if err != nil {
+				return nil, err
 			}
-			// Turn rejects unknown directions and ignores 180-degree reversals.
-			if err := w.G.Turn(dir); err != nil {
+
+			err = g.Turn(dir)
+			if err != nil {
 				return nil, fmt.Errorf("turn: %w", err)
 			}
 			return nil, nil
 		}),
 
-		// move(): advance the snake one cell. Handles eating, walls and self-collision inside game
 		NewNative("move", 0, func(_ []Value) (Value, error) {
-			if w.G == nil {
-				return nil, fmt.Errorf("move: %w", errNoGame)
+			g, err := w.current("move")
+			if err != nil {
+				return nil, err
 			}
-			w.G.Move()
+			g.Move()
 			return nil, nil
 		}),
 
-		// score(): number of apples eaten
 		NewNative("score", 0, func(_ []Value) (Value, error) {
-			if w.G == nil {
-				return nil, fmt.Errorf("score: %w", errNoGame)
+			g, err := w.current("score")
+			if err != nil {
+				return nil, err
 			}
-			return float64(w.G.Score), nil
+			return float64(g.Score), nil
 		}),
 
-		// is_over(): true once the snake has hit a wall or itself, or the board is full.
 		NewNative("is_over", 0, func(_ []Value) (Value, error) {
-			if w.G == nil {
-				return nil, fmt.Errorf("over: %w", errNoGame)
+			g, err := w.current("is_over")
+			if err != nil {
+				return nil, err
 			}
-			return w.G.Over, nil
+			return g.Over, nil
 		}),
 	}
 }
 
-// positiveInt checks that v is a whole number >= 1 and returns it as an int.
-func positiveInt(fn, param string, v Value) (int, error) {
+// boardSize checks that v is a whole number from minBoardSize to maxBoardSize.
+func boardSize(fn, param string, v Value) (int, error) {
 	n, ok := v.(float64)
 	if !ok {
 		return 0, fmt.Errorf("%s: %s must be a number.", fn, param)
 	}
-	// n != math.Trunc(n) catches fractions
-	// MaxInt32 keeps the conversion to int safe and stops very big nums for board creation
-	if n != math.Trunc(n) || n < 1 || n > math.MaxInt32 {
-		return 0, fmt.Errorf("%s: %s must be a whole number of at least 1.", fn, param)
+
+	if n != math.Trunc(n) || n < minBoardSize || n > maxBoardSize {
+		return 0, fmt.Errorf("%s: %s must be a whole number from %d to %d.",
+			fn, param, minBoardSize, maxBoardSize)
 	}
 	return int(n), nil
 }

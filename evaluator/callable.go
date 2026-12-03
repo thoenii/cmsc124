@@ -1,8 +1,7 @@
-// callable.go defines the Callable interface shared by user-defined and
-// native functions, so call evaluation and arity checks are handled uniformly.
 package evaluator
 
-// Callable is anything that can be called from Viper code.
+// Callable is anything Viper code can call, user-defined or native.
+// evaluateCall handles the not-callable and arity checks once, for both.
 type Callable interface {
 	Arity() int
 

@@ -1,5 +1,3 @@
-// natives.go registers all built-ins in the global environment before user
-// code runs, and defines the non-game natives: str and input.
 package evaluator
 
 import (
@@ -16,33 +14,28 @@ func registerNatives(env *Environment, w *World, stdin *bufio.Reader) {
 		newInputNative(stdin),
 	}
 	natives = append(natives, newGameNatives(w)...)
+
 	for _, n := range natives {
 		env.Define(n.name, n)
 	}
 }
 
-// nativeStr converts a number to its string form, using the same formatting
-// as hiss (5.0 -> "5", 2.5 -> "2.5").
+// nativeStr converts any value to a string using Stringify, the same formatting print uses.
+// It exists because + never mixes types, so "Score: " + str(score()) needs it.
 func nativeStr(args []Value) (Value, error) {
-	n, ok := args[0].(float64)
-	if !ok {
-		return nil, errors.New("str: argument must be a number.")
-	}
-	return Stringify(n), nil
+	return Stringify(args[0]), nil
 }
 
-// nativeInput returns a native that reads one line from stdin, without the
-// line ending, or nil at end of input so piped programs cannot loop forever.
+// newInputNative returns a native that reads one line from stdin without its line ending.
+// It returns nil at end of input, so piped programs cannot loop forever.
 func newInputNative(stdin *bufio.Reader) *NativeFn {
 	return NewNative("input", 0, func(_ []Value) (Value, error) {
 		line, err := stdin.ReadString('\n')
-		if err != nil {
-			if !errors.Is(err, io.EOF) {
-				return nil, err // real read failure
-			}
-			if line == "" {
-				return nil, nil // clean EOF
-			}
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, err
+		}
+		if err != nil && line == "" {
+			return nil, nil
 		}
 		return strings.TrimRight(line, "\r\n"), nil
 	})
