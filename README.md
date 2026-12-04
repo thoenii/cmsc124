@@ -7,7 +7,9 @@
 
 ## Overview
 
-Viper is a small, dynamically typed programming language designed as an educational interpreter project for CMSC 124. It is intended for students and beginner programmers who want a simple and familiar syntax for writing basic programs involving variables, expressions, conditions, loops, and output. Its demonstration application is a turn-based Snake game whose game loop is written in Viper.
+Viper is a small, dynamically typed programming language built for writing turn-based, text-only Snake games. It is also an educational interpreter project for CMSC 124, so the syntax stays simple and familiar: variables, expressions, conditions, loops, functions, and output.
+
+A Viper program owns the game loop. Built-in functions (`setup`, `render`, `turn`, `move`, `is_over`, `score`, `input`) let it control a game model written in Go, so the language handles the logic and the runtime handles the board.
 
 ## Host language and build
 
