@@ -1,0 +1,5 @@
+Token(type=PRINT, lexeme=print, literal=null, line=1)
+Token(type=IDENTIFIER, lexeme=print2, literal=null, line=1)
+Token(type=IDENTIFIER, lexeme=_print, literal=null, line=1)
+Token(type=IDENTIFIER, lexeme=Print, literal=null, line=1)
+Token(type=EOF, lexeme=, literal=null, line=1)

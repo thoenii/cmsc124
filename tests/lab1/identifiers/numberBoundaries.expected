@@ -1,0 +1,6 @@
+Token(type=MINUS, lexeme=-, literal=null, line=1)
+Token(type=NUMBER, lexeme=0.5, literal=0.5, line=1)
+Token(type=PLUS, lexeme=+, literal=null, line=1)
+Token(type=NUMBER, lexeme=12, literal=12, line=1)
+Token(type=IDENTIFIER, lexeme=abc, literal=null, line=1)
+Token(type=EOF, lexeme=, literal=null, line=1)

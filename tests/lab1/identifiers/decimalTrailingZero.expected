@@ -1,0 +1,2 @@
+Token(type=NUMBER, lexeme=12.500, literal=12.5, line=1)
+Token(type=EOF, lexeme=, literal=null, line=1)
